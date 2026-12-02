@@ -26,22 +26,22 @@ AccessBridge uses a **Local-First** architecture. The UI never blocks waiting fo
 
 ```mermaid
 flowchart LR
-    subgraph Client Device (PWA)
-        UI[React UI] -->|Instant Write| IDB[(IndexedDB<br/>Local Outbox)]
-        IDB -->|Background Sync| SE[Sync Engine]
-        SE -.->|Read/Write| HLC[Hybrid Logical Clock]
+    subgraph client["Client Device (PWA)"]
+        UI["React UI"] -->|Instant Write| IDB[("IndexedDB<br/>Local Outbox")]
+        IDB -->|Background Sync| SE["Sync Engine"]
+        SE -.->|Read/Write| HLC["Hybrid Logical Clock"]
     end
 
-    subgraph Network
+    subgraph network["Network"]
         SE -- "POST /api/sync/push<br/>(Idempotent)" --> API
         API -- "GET /api/sync/pull<br/>(Deltas)" --> SE
     end
 
-    subgraph Backend Infrastructure
-        API[Fastify API Server] -->|Validate Zod| DB[(PostgreSQL)]
-        DB -->|Main Table| MainRecords[(field_records)]
-        DB -->|Append-Only Log| DeltaLog[(deltas)]
-        DB -->|Network Retry Safety| Idemp[(idempotency_keys)]
+    subgraph backend["Backend Infrastructure"]
+        API["Fastify API Server"] -->|Validate Zod| DB[("PostgreSQL")]
+        DB -->|Main Table| MainRecords[("field_records")]
+        DB -->|Append-Only Log| DeltaLog[("deltas")]
+        DB -->|Network Retry Safety| Idemp[("idempotency_keys")]
     end
 
     style UI fill:#4F46E5,color:#fff
