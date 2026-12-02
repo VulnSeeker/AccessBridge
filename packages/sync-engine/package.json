@@ -1,0 +1,12 @@
+{
+  "name": "@accessbridge/sync-engine",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "idb": "^7.1.1",
+    "zod": "^3.22.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.2"
+  }
+}
