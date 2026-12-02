@@ -1,3 +1,8 @@
+It looks like the Markdown formatting got a little scrambled when you copied it (some headings lost their `##`, and the code blocks lost their opening/closing backticks). 
+
+Here is the **fully corrected, pristine Markdown** version. Just click "Copy code" and paste this directly into your GitHub `README.md` file. It will render perfectly.
+
+```markdown
 <div align="center">
 
 # 🌉 AccessBridge
@@ -26,14 +31,14 @@ AccessBridge uses a **Local-First** architecture. The UI never blocks waiting fo
 ```mermaid
 flowchart LR
     subgraph Client Device (PWA)
-        UI[React UI] -->|Instant Write| IDB[(IndexedDB \n Local Outbox)]
+        UI[React UI] -->|Instant Write| IDB[(IndexedDB<br/>Local Outbox)]
         IDB -->|Background Sync| SE[Sync Engine]
         SE -.->|Read/Write| HLC[Hybrid Logical Clock]
     end
 
     subgraph Network
-        SE -- "POST /api/sync/push \n (Idempotent)" --> API
-        API -- "GET /api/sync/pull \n (Deltas)" --> SE
+        SE -- "POST /api/sync/push<br/>(Idempotent)" --> API
+        API -- "GET /api/sync/pull<br/>(Deltas)" --> SE
     end
 
     subgraph Backend Infrastructure
@@ -48,21 +53,25 @@ flowchart LR
     style API fill:#0f172a,color:#fff
     style DB fill:#316192,color:#fff
 ```
-🚀 The "Why": Engineering Challenges Solved
+
+---
+
+## 🚀 The "Why": Engineering Challenges Solved
 
 Building for a stable connection is easy. Building for the field is hard. AccessBridge solves four massive distributed systems problems:
 
-    The Outbox Pattern (Zero Data Loss): All writes go directly to an IndexedDB queue. If the browser crashes, refreshes, or the battery dies, the queue survives and resumes syncing when the app reopens.
+1. **The Outbox Pattern (Zero Data Loss):** All writes go directly to an IndexedDB queue. If the browser crashes, refreshes, or the battery dies, the queue survives and resumes syncing when the app reopens.
+2. **Idempotency (Duplicate Prevention):** If a network drops *after* the server saves a record but *before* the client receives the confirmation, the client retries. Every payload includes a client-generated `crypto.randomUUID()`, ensuring the server ignores the duplicate.
+3. **Hybrid Logical Clocks (Causal Ordering):** We cannot trust device clocks (users change them). We use HLCs to guarantee that if Event A caused Event B, the server knows A happened first, regardless of what the device clock says.
+4. **Conflict Detection (No Silent Overwrites):** Instead of naive Last-Write-Wins (which destroys data), the sync engine compares HLCs. If a field worker edits a record offline that was changed on the server, the API returns a `409 Conflict` payload for manual user review.
 
-    Idempotency (Duplicate Prevention): If a network drops after the server saves a record but before the client receives the confirmation, the client retries. Every payload includes a client-generated crypto.randomUUID(), ensuring the server ignores the duplicate.
+---
 
-    Hybrid Logical Clocks (Causal Ordering): We cannot trust device clocks (users change them). We use HLCs to guarantee that if Event A caused Event B, the server knows A happened first, regardless of what the device clock says.
+## 📦 Monorepo Structure
 
-    Conflict Detection (No Silent Overwrites): Instead of naive Last-Write-Wins (which destroys data), the sync engine compares HLCs. If a field worker edits a record offline that was changed on the server, the API returns a 409 Conflict payload for manual user review.
+This project is a production-ready **Turborepo** monorepo.
 
-📦 Monorepo Structure
-
-This project is a production-ready Turborepo monorepo.
+```text
 accessbridge/
 ├── apps/
 │   ├── api/            # Fastify backend (Zod validation, Drizzle, PostgreSQL)
@@ -73,75 +82,77 @@ accessbridge/
 │   └── sync-engine/    # The core HLC and IndexedDB Outbox logic
 ├── docker-compose.yml  # Local PostgreSQL instance
 └── turbo.json          # Pipeline configuration
-🛠️ Quick Start (Local Development)
-Prerequisites
+```
 
-    Node.js (v18+)
+---
 
-    Docker (for PostgreSQL)
+## 🛠️ Quick Start (Local Development)
 
-1. Spin up the Infrastructure
+### Prerequisites
+* Node.js (v18+)
+* Docker (for PostgreSQL)
 
+### 1. Spin up the Infrastructure
 Clone the repo and start the database:
-bash
-
+```bash
 docker-compose up -d
+```
 
-2. Install Dependencies
-
+### 2. Install Dependencies
+```bash
 npm install
+```
 
-3. Setup Environment Variables
-
+### 3. Setup Environment Variables
+```bash
 cp .env.example .env
+```
 
-4. Initialize the Database
-
+### 4. Initialize the Database
 Generate the SQL schema and push it to Postgres:
-bash
-
+```bash
 npm run db:generate --workspace=@accessbridge/db
 npm run db:migrate --workspace=@accessbridge/db
-5. Start the Full Stack
+```
 
+### 5. Start the Full Stack
 Turborepo will simultaneously boot the Fastify API (Port 3000) and the Vite React App (Port 5173):
-bash
-
+```bash
 npm run dev
+```
 
-🧪 How to Test the Offline Sync (The Magic)
+---
+
+## 🧪 How to Test the Offline Sync (The Magic)
 
 To see the distributed architecture in action, follow these steps:
 
-    Open http://localhost:5173 in Chrome.
+1. Open `http://localhost:5173` in Chrome.
+2. Open Chrome DevTools (`F12`) and go to the **Network** tab.
+3. Change the throttling preset from **No throttling** to **Offline**.
+4. Fill out the "Health Survey" form and click **Save Record Locally**.
+    * *Notice:* The UI updates instantly. A banner appears showing "Offline Mode Active" with `1 item pending`.
+5. Refresh the page while still offline.
+    * *Notice:* The app loads from the Service Worker. The pending item is still in the queue (IndexedDB survives).
+6. Change the network throttling back to **No throttling** (Online).
+    * *Notice:* The Sync Engine detects the connection, grabs the queue, and pushes it to the Fastify API. The UI updates to "All data synced".
+7. Check your PostgreSQL database via `npm run db:studio --workspace=@accessbridge/db` to verify the data landed safely.
 
-    Open Chrome DevTools (F12) and go to the Network tab.
+---
 
-    Change the throttling preset from No throttling to Offline.
+## 🧠 Architectural Decision Records (ADRs)
 
-    Fill out the "Health Survey" form and click Save Record Locally.
+* **Why not just use Firebase/Supabase?** While excellent for real-time apps, they assume a persistent connection. AccessBridge handles the "blackout" scenario where a device may be offline for 48 hours, requiring a local queue, HLC ordering, and conflict resolution logic that doesn't rely on server timestamps.
+* **Why Deltas instead of full DB pulls?** When a client comes back online, it sends its `lastPulledHlc`. The server returns only the records modified *after* that timestamp. This saves massive amounts of bandwidth for rural field workers on 2G networks.
+* **Why TypeScript strictly?** Data shapes change constantly in distributed systems. End-to-end type safety between the IndexedDB schema, the API payload, and the Postgres tables prevents runtime crashes in the field.
 
-        Notice: The UI updates instantly. A banner appears showing "Offline Mode Active" with 1 item pending.
+---
 
-    Refresh the page while still offline.
+## 📄 License
 
-        Notice: The app loads from the Service Worker. The pending item is still in the queue (IndexedDB survives).
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-    Change the network throttling back to No throttling (Online).
-
-        Notice: The Sync Engine detects the connection, grabs the queue, and pushes it to the Fastify API. The UI updates to "All data synced".
-
-    Check your PostgreSQL database via npm run db:studio --workspace=@accessbridge/db to verify the data landed safely.
-    ```
-    🧠 Architectural Decision Records (ADRs)
-
-    Why not just use Firebase/Supabase? While excellent for real-time apps, they assume a persistent connection. AccessBridge handles the "blackout" scenario where a device may be offline for 48 hours, requiring a local queue, HLC ordering, and conflict resolution logic that doesn't rely on server timestamps.
-
-    Why Deltas instead of full DB pulls? When a client comes back online, it sends its lastPulledHlc. The server returns only the records modified after that timestamp. This saves massive amounts of bandwidth for rural field workers on 2G networks.
-
-    Why TypeScript strictly? Data shapes change constantly in distributed systems. End-to-end type safety between the IndexedDB schema, the API payload, and the Postgres tables prevents runtime crashes in the field.
-
-📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-<div align="center"> <i>Built to prove that infrastructure engineering can solve real-world problems in underserved contexts.</i> </div> ```
+<div align="center">
+  <i>Built to prove that infrastructure engineering can solve real-world problems in underserved contexts.</i>
+</div>
+```
