@@ -1,8 +1,4 @@
-It looks like the Markdown formatting got a little scrambled when you copied it (some headings lost their `##`, and the code blocks lost their opening/closing backticks). 
 
-Here is the **fully corrected, pristine Markdown** version. Just click "Copy code" and paste this directly into your GitHub `README.md` file. It will render perfectly.
-
-```markdown
 <div align="center">
 
 # 🌉 AccessBridge
