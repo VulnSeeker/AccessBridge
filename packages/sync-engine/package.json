@@ -4,7 +4,8 @@
   "main": "index.ts",
   "dependencies": {
     "idb": "^7.1.1",
-    "zod": "^3.22.2"
+    "yjs": "^13.6.8",
+    "y-indexeddb": "^9.0.12"
   },
   "devDependencies": {
     "typescript": "^5.2.2"
