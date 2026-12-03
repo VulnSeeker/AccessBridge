@@ -29,13 +29,11 @@ export class CRDTManager {
 
   /**
    * Apply a remote update received from the server.
-   * Yjs handles the merging automatically.
    */
   public applyRemoteUpdate(recordId: string, base64Update: string): void {
     const doc = this.getDocument(recordId);
     const update = this.base64ToUint8Array(base64Update);
-    // Mark origin as remote to prevent re-queueing
-    Y.applyUpdate(doc, update, 'remote'); 
+    Y.applyUpdate(doc, update, 'remote'); // Mark origin as remote to prevent re-queueing
   }
 
   /**
