@@ -1,6 +1,9 @@
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
 
+// Export Y so the frontend React hook can use it
+export { Y };
+
 export class CRDTManager {
   private docs: Map<string, Y.Doc> = new Map();
   private persistence: Map<string, IndexeddbPersistence> = new Map();
@@ -31,7 +34,8 @@ export class CRDTManager {
   public applyRemoteUpdate(recordId: string, base64Update: string): void {
     const doc = this.getDocument(recordId);
     const update = this.base64ToUint8Array(base64Update);
-    Y.applyUpdate(doc, update);
+    // Mark origin as remote to prevent re-queueing
+    Y.applyUpdate(doc, update, 'remote'); 
   }
 
   /**
