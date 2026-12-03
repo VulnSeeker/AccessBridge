@@ -1,12 +1,12 @@
-export type SyncOperation = 'INSERT' | 'UPDATE' | 'DELETE';
+export type SyncOperation = 'CRDT_UPDATE' | 'DELETE';
 export type SyncStatus = 'PENDING' | 'SYNCING' | 'FAILED' | 'CONFLICT';
 
 export interface OutboxRecord {
-  id: string; // Client-generated UUID
-  recordId: string; // The ID of the actual data record
+  id: string; // The queue ID (crypto.randomUUID)
+  recordId: string; // The ID of the specific form/record
   operation: SyncOperation;
-  payload: Record<string, unknown>; // The data to sync
-  hlc: string; // Hybrid Logical Clock timestamp
+  // We send Base64 encoded Yjs updates instead of raw JSON
+  payload: string; 
   status: SyncStatus;
   retryCount: number;
   lastAttempt?: number;
@@ -16,5 +16,4 @@ export interface OutboxRecord {
 export interface SyncResponse {
   success: boolean;
   synced: { id: string; serverHlc: string }[];
-  conflicts?: unknown[];
 }
