@@ -6,7 +6,8 @@ import {
   jsonb, 
   pgEnum, 
   index, 
-  boolean 
+  boolean,
+  text 
 } from 'drizzle-orm/pg-core';
 
 // Enums ensure DB-level type safety
@@ -16,12 +17,11 @@ export const operationEnum = pgEnum('operation', ['INSERT', 'UPDATE', 'DELETE'])
 export const fieldRecords = pgTable('field_records', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(), // Multi-tenancy support
-  data: jsonb('data').notNull(),
+  data: text('data').notNull(), // Base64 encoded Yjs document state
   hlc: varchar('hlc', { length: 64 }).notNull(),
   isDeleted: boolean('is_deleted').default(false).notNull(), // Soft delete for sync
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (table) => ({
-  // Indexes for fast sync lookups
   orgIdx: index('org_idx').on(table.orgId),
   updatedAtIdx: index('updated_at_idx').on(table.updatedAt),
 }));
@@ -36,7 +36,6 @@ export const deltas = pgTable('deltas', {
   hlc: varchar('hlc', { length: 64 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
-  // Critical for sync: Look up deltas by org and time
   orgCreatedAtIdx: index('org_created_at_idx').on(table.orgId, table.createdAt),
   recordIdIdx: index('record_id_idx').on(table.recordId),
 }));
@@ -47,6 +46,5 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   response: jsonb('response').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
-  // Auto-cleanup index for old keys (e.g., older than 24h)
   createdAtIdx: index('created_at_idx').on(table.createdAt),
 }));
